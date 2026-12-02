@@ -1,0 +1,45 @@
+services:
+  postgres_db:
+    image: postgres:16-alpine
+    container_name: university_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: university_db
+      TZ: Europe/Kyiv
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - university_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d university_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: university_app
+    restart: always
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__postgres: Host=postgres_db;Port=5432;Username=admin;Password=secret;Database=university_db
+    ports:
+      - "5000:8080"
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+    networks:
+      - university_network
+
+volumes:
+  postgres_data:
+
+networks:
+  university_network:
+    driver: bridge
